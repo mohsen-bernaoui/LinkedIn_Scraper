@@ -34,3 +34,8 @@ This script is provided under the [MIT License](LICENSE).
 ---
 
 **Disclaimer:** This README template is provided as a starting point. Be sure to customize it according to your project's specifics and add any necessary information, acknowledgments, and disclaimers.
+
+
+## Status
+
+An early learning script from 2023. Saved web pages and collected results are not included. LinkedIn's terms do not allow scraping, so treat this as a parsing exercise, not something to run against the site. LinkedIn has changed its pages since, and the selectors are not maintained.
