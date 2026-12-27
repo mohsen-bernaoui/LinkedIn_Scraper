@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -98,3 +99,12 @@ class HostileRequestTests(TestCase):
         import_page(search, "a.html", results(ALPHA))
         for url in (f"/searches/{search.pk}/?q=%00", f"/searches/{search.pk}/export.csv?q=a%00b"):
             self.assertEqual(self.client.get(url).status_code, 200, url)
+
+
+class FormErrorTests(TestCase):
+    def test_every_message_a_field_points_to_exists(self):
+        page = self.client.post("/", {"search": ""}).content.decode()
+        for ids in re.findall(r'aria-describedby="([^"]+)"', page):
+            for one in ids.split():
+                self.assertIn(f'id="{one}"', page)
+        self.assertIn("autofocus", page)

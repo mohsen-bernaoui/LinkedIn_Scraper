@@ -25,3 +25,13 @@ class UploadForm(forms.Form):
                              help_text="For example: Java developer, Tunis")
     pages = MultipleFiles(label="Saved pages (.html)",
                           widget=MultipleFiles.Widget(attrs={"accept": ".html,.htm", "multiple": True}))
+
+    def is_valid(self):
+        valid = super().is_valid()
+        if not valid:
+            # Put the cursor on the first field to correct, so its message is read out.
+            name = next((n for n in self.errors if n in self.fields), None)
+            if name:
+                self.fields[name].widget.attrs["autofocus"] = True
+        return valid
+

@@ -63,3 +63,6 @@ thead th { font-weight: 650; } .n { text-align: right; font-variant-numeric: tab
 .postings li, .searches li { overflow-wrap: anywhere; }
 .field { grid-template-columns: minmax(0, 1fr); }
 .field input { max-width: 100%; }
+
+/* High-contrast mode drops backgrounds, which would hide every bar. */
+@media (forced-colors: active) { .chart .bar { background: CanvasText; } }
