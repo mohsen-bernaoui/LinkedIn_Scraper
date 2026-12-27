@@ -52,7 +52,7 @@ only listens on your own machine.
 ```bash
 docker compose up -d db
 pip install -r requirements.txt
-python manage.py test          # expects the database on localhost:5432; set DB_PORT to change
+DB_PORT=5436 python manage.py test
 ```
 
 ## History
