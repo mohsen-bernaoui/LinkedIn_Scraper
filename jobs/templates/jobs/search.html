@@ -1,0 +1,114 @@
+{% extends "jobs/base.html" %}
+{% load humanize %}
+{% block title %}{{ search.name }} · Salary tracker{% endblock %}
+{% block content %}
+<h1>{{ search.name }}</h1>
+<p class="lead">{{ total|intcomma }} posting{{ total|pluralize }}{% if latest %}, {{ new_in_latest }} new in the last import ({{ latest.imported_at|date:"j M Y" }}){% endif %}.</p>
+
+{% if currencies|length > 1 %}
+<nav aria-label="Currency" class="pills">
+  {% for code in currencies %}<a href="?currency={{ code }}" {% if code == currency %}aria-current="page"{% endif %}>{{ code }}</a>{% endfor %}
+</nav>
+{% endif %}
+
+{% if summary.with_salary %}
+<dl class="tiles">
+  <div><dt>Median per year</dt><dd>{{ currency }} {{ summary.median|floatformat:0|intcomma }}</dd></div>
+  <div><dt>Middle half</dt><dd class="range">{{ summary.p25|floatformat:0|intcomma }} to {{ summary.p75|floatformat:0|intcomma }}</dd></div>
+  <div><dt>Postings showing pay</dt><dd>{{ summary.with_salary }} of {{ total }}</dd></div>
+</dl>
+
+<section class="panel">
+  <h2>Check an offer</h2>
+  <form method="get" class="row">
+    <input type="hidden" name="currency" value="{{ currency }}">
+    <label for="offer">Yearly offer in {{ currency }}</label>
+    <input id="offer" name="offer" inputmode="numeric" value="{{ offer|default_if_none:'' }}" required>
+    <button type="submit">Compare offer</button>
+  </form>
+  {% if percentile is not None %}
+    <p class="verdict" role="status">{{ currency }} {{ offer|intcomma }} is at or above <strong>{{ percentile }}%</strong> of the published salaries in this search.</p>
+  {% endif %}
+</section>
+
+<div class="columns">
+  <section>
+    <h2>Best paying companies</h2>
+    <table><thead><tr><th scope="col">Company</th><th scope="col" class="n">Postings</th><th scope="col" class="n">Median</th></tr></thead>
+    <tbody>{% for row in companies %}<tr><th scope="row">{{ row.label }}</th><td class="n">{{ row.postings }}</td><td class="n">{{ row.median|floatformat:0|intcomma }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+  <section>
+    <h2>Pay by location</h2>
+    <table><thead><tr><th scope="col">Location</th><th scope="col" class="n">Postings</th><th scope="col" class="n">Median</th></tr></thead>
+    <tbody>{% for row in locations %}<tr><th scope="row">{{ row.label }}</th><td class="n">{{ row.postings }}</td><td class="n">{{ row.median|floatformat:0|intcomma }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+</div>
+{% elif total %}
+<p>None of these postings publishes a salary, so there are no pay statistics.</p>
+{% endif %}
+
+{% if weekly %}
+<section>
+  <h2>Postings seen per week</h2>
+  <ul class="chart">
+    {% for week in weekly %}
+    <li><span class="value">{{ week.postings }}</span><span class="bar" style="height: {{ week.height }}%"></span><span class="label">{{ week.week|date:"j M" }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section>
+  <h2>Postings</h2>
+  <form method="get" class="row">
+    <input type="hidden" name="currency" value="{{ currency }}">
+    <label for="q">Find</label><input id="q" name="q" value="{{ request.GET.q }}" placeholder="title, company or place">
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="">All but dismissed</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="check"><input type="checkbox" name="salary" value="1" {% if request.GET.salary %}checked{% endif %}> With salary</label>
+    <label for="sort">Sort</label>
+    <select id="sort" name="sort"><option value="">Newest</option><option value="salary" {% if request.GET.sort == "salary" %}selected{% endif %}>Highest pay</option></select>
+    <button type="submit">Apply filters</button>
+  </form>
+  <p><a href="{% url 'export' search.pk 'csv' %}?{{ query }}">Download CSV</a> · <a href="{% url 'export' search.pk 'xlsx' %}?{{ query }}">Download Excel</a></p>
+  <ul class="postings">
+    {% for p in page %}
+    <li>
+      <div>
+        <h3>{% if p.url %}<a href="{{ p.url }}" rel="noopener noreferrer">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}
+          {% if latest and p.first_seen == latest.imported_at %}<span class="tag">New</span>{% endif %}</h3>
+        <p>{{ p.company|default:"Company not shown" }} · {{ p.location|default:"Location not shown" }}{% if p.posted_on %} · posted {{ p.posted_on|date:"j M" }}{% endif %}</p>
+      </div>
+      <p class="pay">{% if p.salary_low %}{{ p.currency }} {{ p.salary_low|intcomma }}{% if p.salary_high != p.salary_low %} to {{ p.salary_high|intcomma }}{% endif %}{% else %}<span class="none">No salary shown</span>{% endif %}</p>
+      <form method="post" action="{% url 'set_status' p.pk %}" class="row">
+        {% csrf_token %}
+        <label class="sr" for="s{{ p.pk }}">Status of {{ p.title }}</label>
+        <select id="s{{ p.pk }}" name="status">{% for value, label in statuses %}<option value="{{ value }}" {% if p.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button type="submit" class="quiet">Save</button>
+      </form>
+    </li>
+    {% empty %}
+    <li>No posting matches these filters.</li>
+    {% endfor %}
+  </ul>
+  {% if page.paginator.num_pages > 1 %}
+  <nav aria-label="Pages" class="pills">
+    {% if page.has_previous %}<a href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+
+<details class="danger">
+  <summary>Delete this search</summary>
+  <form method="post" action="{% url 'delete_search' search.pk %}">
+    {% csrf_token %}
+    <p>This removes its {{ total }} posting{{ total|pluralize }} and their history.</p>
+    <button type="submit">Delete search</button>
+  </form>
+</details>
+{% endblock %}

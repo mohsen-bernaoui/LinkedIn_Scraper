@@ -1,0 +1,6 @@
+.git
+.github
+.codegraph
+**/__pycache__
+docs
+staticfiles

@@ -1,0 +1,18 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Salary tracker{% endblock %}</title>
+  <link rel="icon" href="{% static 'jobs/icon.svg' %}">
+  <link rel="stylesheet" href="{% static 'jobs/app.css' %}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top"><a href="{% url 'home' %}">Salary tracker</a><span>from job pages you saved</span></header>
+  <main id="main">
+    {% for message in messages %}<p class="note {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

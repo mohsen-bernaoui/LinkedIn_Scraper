@@ -1,0 +1,39 @@
+{% extends "jobs/base.html" %}
+{% load humanize %}
+{% block content %}
+<h1>What does the job pay?</h1>
+<p class="lead">Save a page of job results from your browser, drop it here, and see the salary range,
+who pays most and what changed since last time.</p>
+
+<section class="panel">
+  <h2>Import saved pages</h2>
+  <ol class="steps">
+    <li>Search on LinkedIn or open a job advert in your browser.</li>
+    <li>Press <kbd>Ctrl</kbd> + <kbd>S</kbd> and save the page as HTML.</li>
+    <li>Upload it here. Importing again later adds only what is new.</li>
+  </ol>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <p class="field">{{ field.label_tag }} {{ field }}
+        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<strong class="bad">{{ error }}</strong>{% endfor %}</p>
+    {% endfor %}
+    <button type="submit">Import pages</button>
+  </form>
+  <p><small>This app never logs in to LinkedIn or crawls it: its terms forbid automated scraping.</small></p>
+</section>
+
+<section>
+  <h2>Your searches</h2>
+  {% for search in searches %}
+    {% if forloop.first %}<ul class="searches">{% endif %}
+    <li><a href="{% url 'search' search.pk %}">{{ search.name }}</a>
+      <span>{{ search.postings_count|intcomma }} posting{{ search.postings_count|pluralize }}{% if search.updated %}, updated {{ search.updated|naturalday }}{% endif %}</span></li>
+    {% if forloop.last %}</ul>{% endif %}
+  {% empty %}
+    <p>Nothing imported yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

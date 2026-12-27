@@ -1,0 +1,30 @@
+# A local, single-user tool: there is no sign-in, so it only listens on this machine.
+services:
+  db:
+    image: timescale/timescaledb:latest-pg17
+    environment:
+      POSTGRES_DB: salaries
+      POSTGRES_USER: salaries
+      POSTGRES_PASSWORD: salaries
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U salaries -h 127.0.0.1"]
+      interval: 5s
+      retries: 30
+
+  web:
+    build: .
+    environment:
+      DB_HOST: db
+      DEMO: ${DEMO:-1}
+    ports:
+      - "127.0.0.1:8095:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  data:

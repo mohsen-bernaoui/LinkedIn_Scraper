@@ -1,41 +1,61 @@
-# LinkedIn_Scraper
-LinkedIn Salary Insight Extractor
-# LinkedIn Job Salary Scraper
+# Salary tracker
 
-This Python script allows you to scrape job listings from LinkedIn, focusing on extracting job salary information using the BeautifulSoup library. The scraped data is organized into a pandas DataFrame and exported to an Excel file for easy analysis.
+[![CI](https://github.com/mohsen-bernaoui/LinkedIn_Scraper/actions/workflows/ci.yml/badge.svg)](https://github.com/mohsen-bernaoui/LinkedIn_Scraper/actions/workflows/ci.yml)
 
-**Note:** Web scraping may be against LinkedIn's terms of service, and scraping websites should be done ethically and responsibly. This script is provided as an educational example and should be used in accordance with LinkedIn's policies.
+**What does the job pay?** Save a page of job results from your browser, drop it in, and see the salary
+range, who pays most and what changed since last time. Django 6, TimescaleDB, BeautifulSoup.
 
-## Prerequisites
+![Salary statistics and the offer check](docs/search.png)
 
-- Python 3.x
-- BeautifulSoup (`pip install beautifulsoup4`)
-- pandas (`pip install pandas`)
-- requests (`pip install requests`)
+## Features
 
-## Usage
+- **Import saved pages**, several at once. LinkedIn's public search results, plus any page that carries
+  schema.org `JobPosting` data (many job boards and career pages do).
+- **Comparable numbers:** hourly, monthly and yearly pay all become yearly; currencies are never mixed.
+- **Median and middle half** of the published salaries, best paying companies, pay by place.
+- **Check an offer:** where does it sit among the published salaries?
+- **Track over time:** import again later and only new jobs are added, marked **New**, with a weekly chart.
+- **Job hunt list:** mark postings saved, applied or not for me.
+- **Export** to CSV or Excel. Cells that would run as spreadsheet formulas are neutralised.
 
-1. Clone this repository or download the script file directly.
-2. Install the required dependencies using the provided `requirements.txt` file: `pip install -r requirements.txt`.
-3. Open the script file in a text editor of your choice and modify the `search_query` and `location` variables according to your requirements.
-4. Run the script using the command: `python script_name.py`, where `script_name.py` is the name of the script file.
-5. The scraped salary information will be saved in an Excel file named according to your search query and location, e.g., `Python Developer_New York_salaries.xlsx`.
+| Start | Postings |
+| --- | --- |
+| ![Upload screen](docs/home.png) | ![Posting list](docs/postings.png) |
 
-## Disclaimer
+## It does not scrape LinkedIn
 
-- This script is intended for educational purposes and should be used responsibly and within the bounds of LinkedIn's terms of service.
-- LinkedIn's website structure may change over time, which might require adjustments to the script.
-- The script is not guaranteed to work indefinitely due to potential changes in LinkedIn's structure or policies.
+LinkedIn's terms forbid automated access, so the app never logs in or crawls. You save pages yourself
+with `Ctrl+S`. LinkedIn changes its markup from time to time: if a page yields nothing, the app says so.
+The parser is tested against made-up pages that use the public search class names, not against a live page.
 
-## License
+## Run it
 
-This script is provided under the [MIT License](LICENSE).
+```bash
+docker compose up --build      # http://localhost:8095, with sample data
+DEMO=0 docker compose up       # empty
+```
 
----
+The sample companies and adverts are invented. There is no sign-in: it is a tool for one person, and it
+only listens on your own machine.
 
-**Disclaimer:** This README template is provided as a starting point. Be sure to customize it according to your project's specifics and add any necessary information, acknowledgments, and disclaimers.
+## How it is built
 
+| File | Job |
+| --- | --- |
+| [`jobs/parsers.py`](jobs/parsers.py) | Saved page to postings. One card at a time, so a salary stays with its job |
+| [`jobs/importer.py`](jobs/importer.py) | De-duplicates, refuses a file seen before, records each sighting |
+| [`jobs/stats.py`](jobs/stats.py) | Percentiles and weekly buckets, computed by the database |
+| `Sighting` in [`jobs/models.py`](jobs/models.py) | A TimescaleDB hypertable keyed by posting and time |
 
-## Status
+## Test
 
-An early learning script from 2023. Saved web pages and collected results are not included. LinkedIn's terms do not allow scraping, so treat this as a parsing exercise, not something to run against the site. LinkedIn has changed its pages since, and the selectors are not maintained.
+```bash
+docker compose up -d db
+pip install -r requirements.txt
+python manage.py test          # expects the database on localhost:5432; set DB_PORT to change
+```
+
+## History
+
+This began in 2023 as a script that wrote four lists to Excel and matched them by position, which could
+put a salary on the wrong job. It was rebuilt as this app.
