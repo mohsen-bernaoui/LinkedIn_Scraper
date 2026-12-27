@@ -131,14 +131,15 @@ def _linkedin(soup):
 
 def _nodes(data):
     """Every object in a JSON-LD block, however it is nested."""
-    if isinstance(data, list):
-        for item in data:
-            yield from _nodes(item)
-    elif isinstance(data, dict):
-        yield data
-        for value in data.values():
-            if isinstance(value, (dict, list)):
-                yield from _nodes(value)
+    # A loop rather than recursion: a page can nest deeper than Python's call stack.
+    waiting = [data]
+    while waiting:
+        item = waiting.pop()
+        if isinstance(item, dict):
+            yield item
+            waiting.extend(reversed(item.values()))
+        elif isinstance(item, list):
+            waiting.extend(reversed(item))
 
 
 def _first(value):
