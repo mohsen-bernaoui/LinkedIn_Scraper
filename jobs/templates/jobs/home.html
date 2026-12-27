@@ -20,7 +20,7 @@ who pays most and what changed since last time.</p>
         {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
         {% if field.errors %}<strong class="bad" id="{{ field.auto_id }}_error">{{ field.errors|join:" " }}</strong>{% endif %}</p>
     {% endfor %}
-    <button type="submit">Import pages</button>
+    <button type="submit" data-busy="Importing…">Import pages</button>
   </form>
   <p><small>This app never logs in to LinkedIn or crawls it: its terms forbid automated scraping.</small></p>
 </section>
