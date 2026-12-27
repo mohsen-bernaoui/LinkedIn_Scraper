@@ -33,7 +33,7 @@ def home(request):
 
 def _filtered(request, search):
     postings = search.postings.all()
-    q = request.GET.get("q", "").strip()[:100]
+    q = request.GET.get("q", "").replace("\x00", "").strip()[:100]
     if q:
         postings = postings.filter(Q(title__icontains=q) | Q(company__icontains=q) | Q(location__icontains=q))
     status = request.GET.get("status", "")

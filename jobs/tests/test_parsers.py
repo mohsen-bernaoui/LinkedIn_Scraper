@@ -51,3 +51,25 @@ class PageTests(SimpleTestCase):
 
     def test_broken_data_is_skipped(self):
         self.assertEqual(parse('<script type="application/ld+json">{oops</script><p>hello</p>'), [])
+
+
+class HostilePageTests(SimpleTestCase):
+    """A saved page is a file from a website, so anything in it may be wrong."""
+
+    def test_impossible_numbers_are_ignored(self):
+        for value in ["NaN", "Infinity", "-Infinity", "1e999999", {"a": 1}, True]:
+            page = advert(title="Dev", baseSalary={"value": {"value": value, "unitText": "YEAR"}})
+            self.assertIsNone(parse(page)[0].salary, value)
+
+    def test_text_the_database_cannot_hold_is_removed(self):
+        job = parse(advert(title="Dev\x00Ops", hiringOrganization={"name": "Acme\x00"}))[0]
+        self.assertEqual((job.title, job.company), ("DevOps", "Acme"))
+
+    def test_deeply_nested_data_does_not_stop_the_import(self):
+        nested = "[" * 3000 + "]" * 3000
+        page = f'<script type="application/ld+json">{nested}</script>'.encode() + results(card("Dev", "Acme", "Tunis"))
+        self.assertEqual([j.title for j in parse(page)], ["Dev"])
+
+    def test_characters_that_break_the_database_or_excel_are_removed(self):
+        job = parse(advert(title="Dev\x07 \ud800Lead"))[0]
+        self.assertEqual(job.title, "Dev Lead")

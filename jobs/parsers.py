@@ -38,10 +38,16 @@ class Job:
     salary: Salary | None
 
 
+CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f]")
+
+
 def _number(text, thousands=False):
     try:
         value = Decimal(text.replace(",", ""))
     except InvalidOperation:
+        return None
+    # NaN, infinity and absurd magnitudes would make the arithmetic that follows raise.
+    if not value.is_finite() or value.adjusted() > 9:
         return None
     return value * 1000 if thousands else value
 
@@ -51,6 +57,8 @@ def _yearly(low, high, period, currency):
     if factor is None or low is None:
         return None
     high = high if high is not None else low
+    if not (len(currency[:3]) == 3 and currency[:3].isalpha()):
+        return None
     low, high = sorted((low * factor, high * factor))
     # Outside this range it is a typo or a different unit, and would distort the statistics.
     if not 1000 <= low <= high <= 100_000_000:
@@ -86,11 +94,17 @@ def _date(text):
         return None
 
 
+def _clean(value):
+    """One line of text, without what PostgreSQL or Excel would refuse."""
+    text = str(value or "").encode("utf-8", "ignore").decode()
+    return " ".join(CONTROL.sub("", text).split())
+
+
 def _job(title, company, location, url, posted_on, salary):
-    title, company, location = (" ".join((v or "").split())[:200] for v in (title, company, location))
+    title, company, location = (_clean(v)[:200] for v in (title, company, location))
     if not title:
         return None
-    url = _web_url(url)
+    url = _web_url(_clean(url))
     identity = url or f"{title}|{company}|{location}".lower()
     return Job(hashlib.sha256(identity.encode()).hexdigest(), title, company, location, url, posted_on, salary)
 

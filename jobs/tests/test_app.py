@@ -90,3 +90,11 @@ class PageTests(TestCase):
     def test_changes_need_a_post(self):
         self.upload(ALPHA)
         self.assertEqual(self.client.get(f"/searches/{Search.objects.get().pk}/delete/").status_code, 405)
+
+
+class HostileRequestTests(TestCase):
+    def test_a_nul_byte_in_a_filter_is_not_a_server_error(self):
+        search = Search.objects.create(name="Developers")
+        import_page(search, "a.html", results(ALPHA))
+        for url in (f"/searches/{search.pk}/?q=%00", f"/searches/{search.pk}/export.csv?q=a%00b"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
