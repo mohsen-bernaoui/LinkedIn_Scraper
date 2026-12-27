@@ -58,3 +58,8 @@ thead th { font-weight: 650; } .n { text-align: right; font-variant-numeric: tab
 .danger summary { cursor: pointer; color: var(--bad); }
 .danger button { background: var(--bad); border-color: var(--bad); color: var(--card); }
 @media (max-width: 40rem) { .postings .pay { text-align: left; flex-basis: 100%; } }
+
+/* Titles, companies and file names can be longer than a phone is wide. */
+.postings li, .searches li { overflow-wrap: anywhere; }
+.field { grid-template-columns: minmax(0, 1fr); }
+.field input { max-width: 100%; }
