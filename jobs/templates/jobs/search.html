@@ -12,18 +12,16 @@
 {% endif %}
 
 {% if summary.with_salary %}
-<dl class="tiles">
-  <div><dt>Median per year</dt><dd>{{ currency }} {{ summary.median|floatformat:0|intcomma }}</dd></div>
-  <div><dt>Middle half</dt><dd class="range">{{ summary.p25|floatformat:0|intcomma }} to {{ summary.p75|floatformat:0|intcomma }}</dd></div>
-  <div><dt>Postings showing pay</dt><dd>{{ summary.with_salary }} of {{ total }}</dd></div>
-</dl>
-
-<section class="panel">
-  <h2>Check an offer</h2>
-  <form method="get" class="row">
+<section class="panel pay-summary" aria-labelledby="pay-heading">
+  <h2 id="pay-heading">Median pay per year</h2>
+  <p class="median">{{ currency }} {{ summary.median|floatformat:0|intcomma }}</p>
+  <p>{% if summary.p25 != summary.p75 %}Half of the published salaries fall between {{ summary.p25|floatformat:0|intcomma }} and {{ summary.p75|floatformat:0|intcomma }}. {% endif %}{{ summary.with_salary }} of {{ total }} posting{{ total|pluralize }} show{{ summary.with_salary|pluralize:"s," }} pay.</p>
+  <form method="get" class="row fields">
     <input type="hidden" name="currency" value="{{ currency }}">
-    <label for="offer">Yearly offer in {{ currency }}</label>
-    <input id="offer" name="offer" inputmode="numeric" value="{{ offer|default_if_none:'' }}" required>
+    <div class="field">
+      <label for="offer">Your offer, per year in {{ currency }}</label>
+      <input id="offer" name="offer" inputmode="numeric" value="{{ offer|default_if_none:'' }}" required>
+    </div>
     <button type="submit">Compare offer</button>
   </form>
   {% if percentile is not None %}
@@ -58,33 +56,41 @@
 </section>
 {% endif %}
 
-<section>
+<section id="postings">
   <h2>Postings</h2>
-  <form method="get" class="row">
+  <form method="get" action="#postings" class="row fields">
     <input type="hidden" name="currency" value="{{ currency }}">
-    <label for="q">Find</label><input id="q" name="q" value="{{ request.GET.q }}" placeholder="title, company or place">
-    <label for="status">Status</label>
-    <select id="status" name="status">
-      <option value="">All but dismissed</option>
-      {% for value, label in statuses %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
+    <div class="field grow">
+      <label for="q">Find</label>
+      <input id="q" name="q" value="{{ request.GET.q }}" placeholder="title, company or place">
+    </div>
+    <div class="field status">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">All but dismissed</option>
+        {% for value, label in statuses %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort</label>
+      <select id="sort" name="sort"><option value="">Newest</option><option value="salary" {% if request.GET.sort == "salary" %}selected{% endif %}>Highest pay</option></select>
+    </div>
     <label class="check"><input type="checkbox" name="salary" value="1" {% if request.GET.salary %}checked{% endif %}> With salary</label>
-    <label for="sort">Sort</label>
-    <select id="sort" name="sort"><option value="">Newest</option><option value="salary" {% if request.GET.sort == "salary" %}selected{% endif %}>Highest pay</option></select>
     <button type="submit">Apply filters</button>
   </form>
   <p><a href="{% url 'export' search.pk 'csv' %}?{{ query }}">Download CSV</a> · <a href="{% url 'export' search.pk 'xlsx' %}?{{ query }}">Download Excel</a></p>
   <ul class="postings">
     {% for p in page %}
-    <li>
+    <li id="p{{ p.pk }}">
       <div>
         <h3>{% if p.url %}<a href="{{ p.url }}" rel="noopener noreferrer">{{ p.title }}</a>{% else %}{{ p.title }}{% endif %}
-          {% if latest and p.first_seen == latest.imported_at %}<span class="tag">New</span>{% endif %}</h3>
+          {% if tag_new and p.first_seen == latest.imported_at %}<span class="tag">New in last import</span>{% endif %}</h3>
         <p>{{ p.company|default:"Company not shown" }} · {{ p.location|default:"Location not shown" }}{% if p.posted_on %} · posted {{ p.posted_on|date:"j M" }}{% endif %}</p>
       </div>
-      <p class="pay">{% if p.salary_low %}{{ p.currency }} {{ p.salary_low|intcomma }}{% if p.salary_high != p.salary_low %} to {{ p.salary_high|intcomma }}{% endif %}{% else %}<span class="none">No salary shown</span>{% endif %}</p>
+      <p class="pay">{% if p.salary_low %}<span class="amount">{{ p.currency }} {{ p.salary_low|intcomma }}</span>{% if p.salary_high != p.salary_low %} <span class="amount">to {{ p.salary_high|intcomma }}</span>{% endif %}{% else %}<span class="none">No salary shown</span>{% endif %}</p>
       <form method="post" action="{% url 'set_status' p.pk %}" class="row">
         {% csrf_token %}
+        <input type="hidden" name="filters" value="{{ request.GET.urlencode }}">
         <label class="sr" for="s{{ p.pk }}">Status of {{ p.title }}</label>
         <select id="s{{ p.pk }}" name="status">{% for value, label in statuses %}<option value="{{ value }}" {% if p.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         <button type="submit" class="quiet">Save</button>
@@ -96,9 +102,9 @@
   </ul>
   {% if page.paginator.num_pages > 1 %}
   <nav aria-label="Pages" class="pills">
-    {% if page.has_previous %}<a href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+    {% if page.has_previous %}<a href="?{{ query }}&page={{ page.previous_page_number }}#postings">Previous</a>{% endif %}
     <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+    {% if page.has_next %}<a href="?{{ query }}&page={{ page.next_page_number }}#postings">Next</a>{% endif %}
   </nav>
   {% endif %}
 </section>

@@ -5,6 +5,18 @@
 <p class="lead">Save a page of job results from your browser, drop it here, and see the salary range,
 who pays most and what changed since last time.</p>
 
+{% if searches %}
+<section>
+  <h2>Your searches</h2>
+  <ul class="searches">
+    {% for search in searches %}
+    <li><a href="{% url 'search' search.pk %}">{{ search.name }}</a>
+      <span>{{ search.postings_count|intcomma }} posting{{ search.postings_count|pluralize }}{% if search.updated %}, updated {{ search.updated|naturalday }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="panel">
   <h2>Import saved pages</h2>
   <ol class="steps">
@@ -25,15 +37,4 @@ who pays most and what changed since last time.</p>
   <p><small>This app never logs in to LinkedIn or crawls it: its terms forbid automated scraping.</small></p>
 </section>
 
-<section>
-  <h2>Your searches</h2>
-  {% for search in searches %}
-    {% if forloop.first %}<ul class="searches">{% endif %}
-    <li><a href="{% url 'search' search.pk %}">{{ search.name }}</a>
-      <span>{{ search.postings_count|intcomma }} posting{{ search.postings_count|pluralize }}{% if search.updated %}, updated {{ search.updated|naturalday }}{% endif %}</span></li>
-    {% if forloop.last %}</ul>{% endif %}
-  {% empty %}
-    <p>Nothing imported yet.</p>
-  {% endfor %}
-</section>
 {% endblock %}

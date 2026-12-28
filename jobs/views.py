@@ -3,9 +3,10 @@ import csv
 import openpyxl
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count, Max, Q
-from django.http import HttpResponse
+from django.db.models import Count, F, Max, Q
+from django.http import HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import stats
@@ -43,11 +44,9 @@ def _filtered(request, search):
         postings = postings.exclude(status=Posting.Status.DISMISSED)
     if request.GET.get("salary"):
         postings = postings.filter(salary_low__isnull=False)
-    if request.GET.get("sort") == "salary":
-        from django.db.models import F
-
-        postings = postings.order_by(F("salary_high").desc(nulls_last=True), "title")
-    return postings
+    first = F("salary_high").desc(nulls_last=True) if request.GET.get("sort") == "salary" else "-first_seen"
+    # pk last: rows that tie would otherwise move between loads, and between pages.
+    return postings.order_by(first, "title", "pk")
 
 
 def search_detail(request, pk):
@@ -68,6 +67,8 @@ def search_detail(request, pk):
         week["height"] = round(100 * week["postings"] / top) if top else 0
 
     latest = search.imports.first()
+    # On the first import everything is new, so marking it would say nothing.
+    tag_new = search.imports.count() > 1
     query = request.GET.copy()
     query.pop("page", None)
     return render(request, "jobs/search.html", {
@@ -75,6 +76,7 @@ def search_detail(request, pk):
         "total": search.postings.count(),
         "new_in_latest": latest.new if latest else 0,
         "latest": latest,
+        "tag_new": tag_new,
         "currencies": currencies,
         "currency": currency,
         "summary": stats.summary(search, currency),
@@ -97,7 +99,10 @@ def set_status(request, pk):
         posting.status = status
         posting.save(update_fields=["status"])
         messages.success(request, f"“{posting.title}” marked as {posting.get_status_display().lower()}.")
-    return redirect("search", posting.search_id)
+    # Back to the same filters and page. Re-encoding keeps the value a query string and nothing else.
+    filters = QueryDict(request.POST.get("filters", "")).urlencode()
+    url = reverse("search", args=[posting.search_id])
+    return redirect(f"{url}?{filters}#p{posting.pk}" if filters else f"{url}#p{posting.pk}")
 
 
 @require_POST

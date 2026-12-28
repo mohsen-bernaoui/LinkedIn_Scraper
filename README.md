@@ -14,7 +14,7 @@ range, who pays most and what changed since last time. Django 6, TimescaleDB, Be
 - **Comparable numbers:** hourly, monthly and yearly pay all become yearly; currencies are never mixed.
 - **Median and middle half** of the published salaries, best paying companies, pay by place.
 - **Check an offer:** where does it sit among the published salaries?
-- **Track over time:** import again later and only new jobs are added, marked **New**, with a weekly chart.
+- **Track over time:** import again later and only new jobs are added, marked **New in last import**, with a weekly chart.
 - **Job hunt list:** mark postings saved, applied or not for me.
 - **Export** to CSV or Excel. Cells that would run as spreadsheet formulas are neutralised.
 

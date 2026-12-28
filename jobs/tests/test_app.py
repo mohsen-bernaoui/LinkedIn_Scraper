@@ -2,6 +2,7 @@ import re
 from datetime import timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase
 from django.utils import timezone
 
@@ -62,6 +63,7 @@ class PageTests(TestCase):
         response = self.upload(ALPHA, BETA, GAMMA)
         self.assertContains(response, "3 postings, 3 new")
         self.assertContains(response, "50,000")
+        self.assertContains(response, "2 of 3 postings show pay.")
         url = response.redirect_chain[-1][0]
         self.assertContains(self.client.get(url, {"offer": "60000"}), "<strong>100%</strong>")
 
@@ -71,6 +73,38 @@ class PageTests(TestCase):
         self.client.post(f"/postings/{alpha.pk}/status/", {"status": "dismissed"})
         self.assertNotContains(self.client.get(url), "Status of Java developer")
         self.assertContains(self.client.get(url, {"status": "dismissed"}), "Status of Java developer")
+
+    def test_postings_that_tie_keep_one_order(self):
+        # Same import and same title: without a last tie-break the database may return them
+        # in any order, and paging could then repeat one and skip another.
+        twins = [card("Backend engineer", company, "Tunis", link=f"https://x.test/jobs/{number}")
+                 for number, company in enumerate(("Alpha", "Beta", "Gamma"), 7)]
+        url = self.upload(*twins).redirect_chain[-1][0]
+        # Read the table directly, as a database may once it grows: an updated row then comes last.
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_indexscan = off; SET LOCAL enable_bitmapscan = off")
+        alpha = Posting.objects.get(company="Alpha")
+        self.client.post(f"/postings/{alpha.pk}/status/", {"status": "saved"})
+        for params in ({}, {"sort": "salary"}):
+            page = self.client.get(url, params).content.decode()
+            self.assertEqual(re.findall(r"(Alpha|Beta|Gamma) · Tunis", page), ["Alpha", "Beta", "Gamma"])
+
+    def test_saving_a_status_returns_to_the_same_filters(self):
+        url = self.upload(ALPHA).redirect_chain[-1][0]
+        posting = Posting.objects.get()
+        response = self.client.post(f"/postings/{posting.pk}/status/",
+                                    {"status": "saved", "filters": "q=java&page=2"})
+        self.assertEqual(response["Location"], f"{url}?q=java&page=2#p{posting.pk}")
+        hostile = self.client.post(f"/postings/{posting.pk}/status/",
+                                   {"status": "saved", "filters": "https://evil.test/\r\nX: 1"})
+        self.assertTrue(hostile["Location"].startswith(f"{url}?"))
+        self.assertNotIn("\n", hostile["Location"])
+
+    def test_only_a_later_import_marks_what_is_new(self):
+        url = self.upload(ALPHA).redirect_chain[-1][0]
+        self.assertNotContains(self.client.get(url), "New in last import")
+        self.upload(ALPHA, BETA, name="b.html")
+        self.assertContains(self.client.get(url), "New in last import", count=1)
 
     def test_exports_cannot_run_formulas(self):
         self.upload(card('=HYPERLINK("http://evil")', "Alpha", "Tunis", link="https://x.test/jobs/9"))
